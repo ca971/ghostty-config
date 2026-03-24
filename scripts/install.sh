@@ -26,21 +26,22 @@ IFS=$'\n\t'
 # ── Constants ────────────────────────────────────────────────────────────────
 
 readonly VERSION="1.0.0"
-readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly SCRIPT_DIR
 readonly GHOSTTY_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty"
 readonly REQUIRED_FILES=(
-  "config"
-  "conf.d/00-core.conf"
-  "conf.d/10-font.conf"
-  "conf.d/20-colors.conf"
-  "conf.d/30-keybindings.conf"
-  "conf.d/40-window.conf"
-  "conf.d/50-cursor.conf"
-  "conf.d/60-mouse.conf"
-  "conf.d/70-security.conf"
-  "conf.d/80-performance.conf"
-  "conf.d/85-platform.conf"
-  "conf.d/99-local.conf"
+    "config"
+    "conf.d/00-core.conf"
+    "conf.d/10-font.conf"
+    "conf.d/20-colors.conf"
+    "conf.d/30-keybindings.conf"
+    "conf.d/40-window.conf"
+    "conf.d/50-cursor.conf"
+    "conf.d/60-mouse.conf"
+    "conf.d/70-security.conf"
+    "conf.d/80-performance.conf"
+    "conf.d/85-platform.conf"
+    "conf.d/99-local.conf"
 )
 
 # ── Logging ──────────────────────────────────────────────────────────────────
@@ -69,43 +70,43 @@ section() { echo -e "\n${C}── $* ──${NC}"; }
 # @field        DISTRO   — "debian" | "fedora" | "arch" | "unknown" | "n/a"
 
 detect_platform() {
-  section "Platform Detection"
+    section "Platform Detection"
 
-  case "$(uname -s)" in
-  Darwin)
-    PLATFORM="macos"
-    ;;
-  Linux)
-    if grep -qi microsoft /proc/version 2>/dev/null; then
-      PLATFORM="wsl"
+    case "$(uname -s)" in
+        Darwin)
+            PLATFORM="macos"
+            ;;
+        Linux)
+            if grep -qi microsoft /proc/version 2> /dev/null; then
+                PLATFORM="wsl"
+            else
+                PLATFORM="linux"
+            fi
+            ;;
+        MINGW* | MSYS* | CYGWIN*)
+            PLATFORM="windows"
+            ;;
+        *)
+            PLATFORM="unknown"
+            ;;
+    esac
+
+    if [[ "$PLATFORM" == "linux" || "$PLATFORM" == "wsl" ]]; then
+        if command -v apt &> /dev/null; then
+            DISTRO="debian"
+        elif command -v dnf &> /dev/null; then
+            DISTRO="fedora"
+        elif command -v pacman &> /dev/null; then
+            DISTRO="arch"
+        else
+            DISTRO="unknown"
+        fi
     else
-      PLATFORM="linux"
+        DISTRO="n/a"
     fi
-    ;;
-  MINGW* | MSYS* | CYGWIN*)
-    PLATFORM="windows"
-    ;;
-  *)
-    PLATFORM="unknown"
-    ;;
-  esac
 
-  if [[ "$PLATFORM" == "linux" || "$PLATFORM" == "wsl" ]]; then
-    if command -v apt &>/dev/null; then
-      DISTRO="debian"
-    elif command -v dnf &>/dev/null; then
-      DISTRO="fedora"
-    elif command -v pacman &>/dev/null; then
-      DISTRO="arch"
-    else
-      DISTRO="unknown"
-    fi
-  else
-    DISTRO="n/a"
-  fi
-
-  info "Platform : ${PLATFORM}"
-  info "Distro   : ${DISTRO}"
+    info "Platform : ${PLATFORM}"
+    info "Distro   : ${DISTRO}"
 }
 
 # ── Dependency Audit ─────────────────────────────────────────────────────────
@@ -115,63 +116,63 @@ detect_platform() {
 # @return       void (advisory only, does not abort)
 
 check_dependencies() {
-  section "Dependency Audit"
+    section "Dependency Audit"
 
-  # -- Ghostty binary --
-  if command -v ghostty &>/dev/null; then
-    local ghostty_version
-    ghostty_version="$(ghostty --version 2>/dev/null || echo 'installed')"
-    ok "Ghostty found: ${ghostty_version}"
-  else
-    warn "Ghostty not found in PATH"
-    warn "  → https://ghostty.org/download"
-  fi
+    # -- Ghostty binary --
+    if command -v ghostty &> /dev/null; then
+        local ghostty_version
+        ghostty_version="$(ghostty --version 2> /dev/null || echo 'installed')"
+        ok "Ghostty found: ${ghostty_version}"
+    else
+        warn "Ghostty not found in PATH"
+        warn "  → https://ghostty.org/download"
+    fi
 
-  # -- Font verification (requires fontconfig) --
-  if ! command -v fc-list &>/dev/null; then
-    warn "fc-list not available — cannot verify fonts"
-    warn "  Install fontconfig to enable font checks"
-    return
-  fi
+    # -- Font verification (requires fontconfig) --
+    if ! command -v fc-list &> /dev/null; then
+        warn "fc-list not available — cannot verify fonts"
+        warn "  Install fontconfig to enable font checks"
+        return
+    fi
 
-  local fonts_missing=false
+    local fonts_missing=false
 
-  if fc-list | grep -qi "JetBrains Mono"; then
-    ok "Font: JetBrains Mono"
-  else
-    warn "Font: JetBrains Mono — NOT FOUND"
-    fonts_missing=true
-  fi
+    if fc-list | grep -qi "JetBrains Mono"; then
+        ok "Font: JetBrains Mono"
+    else
+        warn "Font: JetBrains Mono — NOT FOUND"
+        fonts_missing=true
+    fi
 
-  if fc-list | grep -qi "Symbols Nerd Font"; then
-    ok "Font: Symbols Nerd Font"
-  else
-    warn "Font: Symbols Nerd Font — NOT FOUND"
-    fonts_missing=true
-  fi
+    if fc-list | grep -qi "Symbols Nerd Font"; then
+        ok "Font: Symbols Nerd Font"
+    else
+        warn "Font: Symbols Nerd Font — NOT FOUND"
+        fonts_missing=true
+    fi
 
-  if [[ "$fonts_missing" == true ]]; then
-    echo ""
-    info "Install missing fonts:"
-    case "$DISTRO" in
-    debian)
-      info "  sudo apt install fonts-jetbrains-mono"
-      info "  # Nerd Font Symbols: download from GitHub releases"
-      ;;
-    fedora)
-      info "  sudo dnf install jetbrains-mono-fonts"
-      info "  # Nerd Font Symbols: download from GitHub releases"
-      ;;
-    arch)
-      info "  sudo pacman -S ttf-jetbrains-mono ttf-nerd-fonts-symbols"
-      ;;
-    *)
-      info "  JetBrains Mono : https://www.jetbrains.com/lp/mono/"
-      info "  Nerd Fonts     : https://github.com/ryanoasis/nerd-fonts/releases"
-      info "                   Download: NerdFontsSymbolsOnly.tar.xz"
-      ;;
-    esac
-  fi
+    if [[ "$fonts_missing" == true ]]; then
+        echo ""
+        info "Install missing fonts:"
+        case "$DISTRO" in
+            debian)
+                info "  sudo apt install fonts-jetbrains-mono"
+                info "  # Nerd Font Symbols: download from GitHub releases"
+                ;;
+            fedora)
+                info "  sudo dnf install jetbrains-mono-fonts"
+                info "  # Nerd Font Symbols: download from GitHub releases"
+                ;;
+            arch)
+                info "  sudo pacman -S ttf-jetbrains-mono ttf-nerd-fonts-symbols"
+                ;;
+            *)
+                info "  JetBrains Mono : https://www.jetbrains.com/lp/mono/"
+                info "  Nerd Fonts     : https://github.com/ryanoasis/nerd-fonts/releases"
+                info "                   Download: NerdFontsSymbolsOnly.tar.xz"
+                ;;
+        esac
+    fi
 }
 
 # ── Configuration Setup ─────────────────────────────────────────────────────
@@ -182,26 +183,27 @@ check_dependencies() {
 # @return       void
 
 setup_config() {
-  section "Configuration Setup"
+    section "Configuration Setup"
 
-  # -- Symlink or in-place detection --
-  if [[ "$SCRIPT_DIR" == "$GHOSTTY_DIR" ]]; then
-    info "Repository IS the config directory (in-place install)"
-  else
-    # Back up existing config if it's not already our symlink
-    if [[ -e "$GHOSTTY_DIR" && ! -L "$GHOSTTY_DIR" ]]; then
-      local backup="${GHOSTTY_DIR}.backup.$(date +%Y%m%d%H%M%S)"
-      warn "Existing config backed up → ${backup}"
-      mv "$GHOSTTY_DIR" "$backup"
+    # -- Symlink or in-place detection --
+    if [[ "$SCRIPT_DIR" == "$GHOSTTY_DIR" ]]; then
+        info "Repository IS the config directory (in-place install)"
+    else
+        # Back up existing config if it's not already our symlink
+        if [[ -e "$GHOSTTY_DIR" && ! -L "$GHOSTTY_DIR" ]]; then
+            local backup
+            backup="${GHOSTTY_DIR}.backup.$(date +%Y%m%d%H%M%S)"
+            warn "Existing config backed up → ${backup}"
+            mv "$GHOSTTY_DIR" "$backup"
+        fi
+
+        ln -sfn "$SCRIPT_DIR" "$GHOSTTY_DIR"
+        ok "Symlink: ${GHOSTTY_DIR} → ${SCRIPT_DIR}"
     fi
 
-    ln -sfn "$SCRIPT_DIR" "$GHOSTTY_DIR"
-    ok "Symlink: ${GHOSTTY_DIR} → ${SCRIPT_DIR}"
-  fi
-
-  # -- Ensure 99-local.conf exists (never overwrite) --
-  if [[ ! -f "$GHOSTTY_DIR/conf.d/99-local.conf" ]]; then
-    cat >"$GHOSTTY_DIR/conf.d/99-local.conf" <<'LOCALEOF'
+    # -- Ensure 99-local.conf exists (never overwrite) --
+    if [[ ! -f "$GHOSTTY_DIR/conf.d/99-local.conf" ]]; then
+        cat > "$GHOSTTY_DIR/conf.d/99-local.conf" << 'LOCALEOF'
 # ============================================================================
 # @module       99-local
 # @description  Machine-local overrides. NOT version-controlled.
@@ -209,14 +211,14 @@ setup_config() {
 # @since        1.0.0
 # ============================================================================
 LOCALEOF
-    ok "Created: conf.d/99-local.conf (empty)"
-  else
-    ok "Exists:  conf.d/99-local.conf (preserved)"
-  fi
+        ok "Created: conf.d/99-local.conf (empty)"
+    else
+        ok "Exists:  conf.d/99-local.conf (preserved)"
+    fi
 
-  # -- Ensure shaders directory exists --
-  mkdir -p "$GHOSTTY_DIR/shaders"
-  ok "Directory: shaders/"
+    # -- Ensure shaders directory exists --
+    mkdir -p "$GHOSTTY_DIR/shaders"
+    ok "Directory: shaders/"
 }
 
 # ── Validation ───────────────────────────────────────────────────────────────
@@ -225,32 +227,32 @@ LOCALEOF
 # @return       exit 0 if all files present, logs errors for missing files.
 
 validate() {
-  section "Validation"
+    section "Validation"
 
-  local error_count=0
+    local error_count=0
 
-  for f in "${REQUIRED_FILES[@]}"; do
-    if [[ -f "$GHOSTTY_DIR/$f" ]]; then
-      ok "  ✓ ${f}"
+    for f in "${REQUIRED_FILES[@]}"; do
+        if [[ -f "$GHOSTTY_DIR/$f" ]]; then
+            ok "  ✓ ${f}"
+        else
+            err "  ✗ ${f} — MISSING"
+            ((error_count++))
+        fi
+    done
+
+    echo ""
+
+    if [[ $error_count -eq 0 ]]; then
+        echo -e "  ${G}╔══════════════════════════════════════════╗${NC}"
+        echo -e "  ${G}║  ✓  All modules validated successfully   ║${NC}"
+        echo -e "  ${G}║     Configuration is ready.               ║${NC}"
+        echo -e "  ${G}╚══════════════════════════════════════════╝${NC}"
     else
-      err "  ✗ ${f} — MISSING"
-      ((error_count++))
+        echo -e "  ${R}╔══════════════════════════════════════════╗${NC}"
+        echo -e "  ${R}║  ✗  ${error_count} file(s) missing                    ║${NC}"
+        echo -e "  ${R}║     Review errors above.                 ║${NC}"
+        echo -e "  ${R}╚══════════════════════════════════════════╝${NC}"
     fi
-  done
-
-  echo ""
-
-  if [[ $error_count -eq 0 ]]; then
-    echo -e "  ${G}╔══════════════════════════════════════════╗${NC}"
-    echo -e "  ${G}║  ✓  All modules validated successfully   ║${NC}"
-    echo -e "  ${G}║     Configuration is ready.               ║${NC}"
-    echo -e "  ${G}╚══════════════════════════════════════════╝${NC}"
-  else
-    echo -e "  ${R}╔══════════════════════════════════════════╗${NC}"
-    echo -e "  ${R}║  ✗  ${error_count} file(s) missing                    ║${NC}"
-    echo -e "  ${R}║     Review errors above.                 ║${NC}"
-    echo -e "  ${R}╚══════════════════════════════════════════╝${NC}"
-  fi
 }
 
 # ── Usage Hints ──────────────────────────────────────────────────────────────
@@ -259,14 +261,14 @@ validate() {
 # @return       void
 
 print_usage() {
-  section "Quick Reference"
-  info "ghostty +show-config       Resolved config (all modules merged)"
-  info "ghostty +list-themes       Available built-in themes"
-  info "ghostty +list-fonts        Detected system fonts"
-  info "ghostty +list-keybinds     Active keybindings"
-  info "ghostty +list-actions      All bindable actions"
-  info "Ctrl+Shift+,              Reload config (hot-reload)"
-  echo ""
+    section "Quick Reference"
+    info "ghostty +show-config       Resolved config (all modules merged)"
+    info "ghostty +list-themes       Available built-in themes"
+    info "ghostty +list-fonts        Detected system fonts"
+    info "ghostty +list-keybinds     Active keybindings"
+    info "ghostty +list-actions      All bindable actions"
+    info "Ctrl+Shift+,              Reload config (hot-reload)"
+    echo ""
 }
 
 # ── Main ─────────────────────────────────────────────────────────────────────
@@ -275,16 +277,16 @@ print_usage() {
 # @return       exit 0
 
 main() {
-  echo ""
-  echo "  ╔══════════════════════════════════════════════╗"
-  echo "  ║  🔮 Ghostty Power User — Installer v${VERSION}     ║"
-  echo "  ╚══════════════════════════════════════════════╝"
+    echo ""
+    echo "  ╔══════════════════════════════════════════════╗"
+    echo "  ║  🔮 Ghostty Power User — Installer v${VERSION}     ║"
+    echo "  ╚══════════════════════════════════════════════╝"
 
-  detect_platform
-  check_dependencies
-  setup_config
-  validate
-  print_usage
+    detect_platform
+    check_dependencies
+    setup_config
+    validate
+    print_usage
 }
 
 main "$@"
